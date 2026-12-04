@@ -17,8 +17,27 @@ env:
 
 jobs:
   test:
-    name: PHP 8.5
+    name: PHP 8.5 / ${{ matrix.database }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, mysql]
+    services:
+      mysql:
+        image: ${{ matrix.database == 'mysql' && 'mysql:8.4' || '' }}
+        env:
+          MYSQL_DATABASE: starboard_testing
+          MYSQL_USER: starboard
+          MYSQL_PASSWORD: ci-only
+          MYSQL_ROOT_PASSWORD: ci-root-only
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
 
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +46,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
-          extensions: mbstring, pdo, pdo_sqlite, sqlite3
+          extensions: mbstring, pdo, pdo_sqlite, sqlite3, pdo_mysql
           coverage: pcov
 
       - name: Install system dependencies
@@ -39,7 +58,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '22'
 
       - name: Install npm dependencies
         run: npm ci --ignore-scripts
@@ -53,21 +72,38 @@ jobs:
           php artisan key:generate
           cp .env .env.testing
 
-      - name: Create test database and run migrations
+      - name: Migrate and test
         env:
           APP_ENV: testing
-          DB_CONNECTION: sqlite
-          DB_DATABASE: database/database.sqlite
+          DB_CONNECTION: ${{ matrix.database }}
+          DB_DATABASE: ${{ matrix.database == 'mysql' && 'starboard_testing' || 'database/database.sqlite' }}
+          DB_HOST: 127.0.0.1
+          DB_PORT: ${{ job.services.mysql.ports[3306] || 3306 }}
+          DB_USERNAME: starboard
+          DB_PASSWORD: ci-only
         run: |
-          touch database/database.sqlite
+          if [ "$DB_CONNECTION" = sqlite ]; then
+            touch database/database.sqlite
+          fi
+          # Composer install caches Laravel config before the matrix database is set.
+          php artisan config:clear
           php artisan migrate --force
+          composer test
 
-      - name: Run tests
+      - name: Browser smoke check
+        if: matrix.database == 'sqlite'
         env:
           APP_ENV: testing
           DB_CONNECTION: sqlite
           DB_DATABASE: database/database.sqlite
-        run: composer test
+          NODE_PATH: ${{ runner.temp }}/starboard-browser/node_modules
+        run: |
+          npm install --prefix "$RUNNER_TEMP/starboard-browser" --ignore-scripts --no-audit --no-fund playwright@1.65.2
+          "$NODE_PATH/.bin/playwright" install --with-deps chromium
+          php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/starboard-browser.log" 2>&1 &
+          trap 'kill "$!" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/up
+          node scripts/browser-smoke.cjs
 
       - name: Test Results
         if: always()

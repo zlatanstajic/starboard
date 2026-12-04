@@ -23,6 +23,7 @@ A centralized Laravel application for tracking and organizing favorite creators 
   - [Quick Start](#quick-start)
   - [Environment Variables](#environment-variables)
   - [Common Commands](#common-commands)
+  - [Deployment Operations](#deployment-operations)
 - [Testing](#testing)
 - [Continuous Integration](#continuous-integration)
   - [Pre-commit Hook](#pre-commit-hook)
@@ -54,7 +55,7 @@ A centralized Laravel application for tracking and organizing favorite creators 
 
 - **Backend:** PHP 8.5 and Laravel 13
 - **Frontend:** Blade, Alpine.js, Tailwind CSS, and Vite
-- **Database:** MySQL 8.4 in Docker; SQLite is used by CI
+- **Database:** MySQL 8.4 in Docker; CI tests MySQL 8.4 and SQLite
 - **Testing:** PHPUnit with a required minimum coverage of 85%
 - **Quality:** Rector, Peck, Laravel Pint, and PHPStan/Larastan
 
@@ -162,6 +163,16 @@ docker compose down
 
 The runtime image contains production dependencies only. Run Composer and the complete development quality suite through the [local setup](#local-setup), not inside the production container.
 
+### Deployment Operations
+
+The checked-in Compose file is a local example: it enables debug mode, publishes MySQL on the host and uses development credential defaults. For a separate deployment, configure `APP_ENV=production`, `APP_DEBUG=false`, a persistent `APP_KEY`, and deployment-specific database credentials. Keep MySQL on a private network and serve the application over HTTPS. Supply the built assets to nginx and retain the database and application storage across releases.
+
+Back up the database before deploying. The image entrypoint runs migrations at startup and prepares Laravel's configuration, route and view caches in production. It makes `storage` and `bootstrap/cache` writable by PHP's `www-data` user. Ensure mounted paths permit this and keep uploads in persistent storage.
+
+Compose starts the web and database services. When queued features are enabled, supervise a separate Laravel worker and restart it after a release. For the dedicated YouTube queue and its scheduler requirements, follow the [YouTube fetch runbook](docs/YOUTUBE_FETCH_RUNBOOK.md). Configure a once-per-minute Laravel scheduler only when the deployment uses scheduled tasks.
+
+For the default local Compose port, run `curl --fail --show-error http://localhost:18000/up` to check that Laravel boots. Verify database and worker health separately. Keep the previous application image and database backup available. Before rolling back the image, check that it supports the migrated schema. If it does not, plan a database restore and account for writes made since the backup.
+
 [⬆ back to top](#table-of-contents)
 
 ---
@@ -191,7 +202,7 @@ php artisan test --compact --filter=test_name
 
 ## Continuous Integration
 
-Pushes to `master` and branches matching `issues/*`, plus pull requests targeting `master`, run the complete quality suite with PHP 8.5 and Node.js 24 through [`.github/workflows/tests.yml`](.github/workflows/tests.yml). Branch names are kebab-case, for example `issues/12-short-description`.
+Pushes to `master` and branches matching `issues/*`, plus pull requests targeting `master`, run the complete quality suite with PHP 8.5 and build frontend assets with Node.js 22, matching the Docker build. See [`.github/workflows/tests.yml`](.github/workflows/tests.yml). Branch names are kebab-case, for example `issues/12-short-description`.
 
 ### Pre-commit Hook
 

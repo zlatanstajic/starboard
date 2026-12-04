@@ -12,7 +12,7 @@
 
 ## The test suite runs on two different database drivers
 
-- Local runs hit a real MySQL database (`starboard_testing`) and require a local, ignored `.env.testing`; `composer test:phpunit` aborts without it. CI runs the identical suite on SQLite.
+- Local runs hit a real MySQL database (`starboard_testing`) and require a local, ignored `.env.testing`; `composer test:phpunit` aborts without it. CI runs the identical suite on MySQL 8.4 and SQLite.
 - Any raw SQL or migration behaviour that differs between the two drivers passes locally and fails on push. Escape LIKE wildcards with `!` and never with a backslash: MySQL treats a backslash as LIKE's default escape character, SQLite has no default escape character at all.
 - CI runs on pushes to `master` and `issues/*`, and on pull requests targeting `master`. Branch names are kebab-case (`issues/12-short-description`), never snake_case.
 
