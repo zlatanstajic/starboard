@@ -30,7 +30,7 @@
         "ext-tokenizer": "*",
         "php": "^8.5",
         "laravel/framework": "^13.0",
-        "laravel/mcp": "^0.5.9",
+        "laravel/mcp": "^1.2.1",
         "laravel/tinker": "^3.0",
         "realrashid/sweet-alert": "^7.3",
         "spatie/laravel-query-builder": "^6.3"
