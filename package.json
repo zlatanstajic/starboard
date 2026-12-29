@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "npm run audit",
+    "audit": "npm audit --audit-level=high",
     "build": "vite build",
     "dev": "vite",
     "prepare": "husky install"

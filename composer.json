@@ -110,8 +110,10 @@
             "@test:peck",
             "@test:pint",
             "@test:phpstan",
-            "@test:phpunit"
+            "@test:phpunit",
+            "@test:audit"
         ],
+        "test:audit": "composer audit --no-interaction",
         "test:peck": "vendor/bin/peck",
         "test:pint": "./vendor/bin/pint --parallel --test",
         "test:phpstan": "./vendor/bin/phpstan analyse",
